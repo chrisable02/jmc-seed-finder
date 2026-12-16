@@ -7,8 +7,7 @@ atlas = Image.new("RGBA",(19*96,96))
 for i in range(19):
     cell = src.crop((round(i*w/19),round(h*.39),round((i+1)*w/19),round(h*.61)))
     if i == 17:
-        # The new artwork has a compass here; retain the trial chamber icon.
-        cell = old.crop((round(i*old.width/19),0,round((i+1)*old.width/19),old.height))
+        cell = Image.open("trial-chamber-icon-new.png").convert("RGBA")
     bbox = cell.getchannel("A").point(lambda a:255 if a>100 else 0).getbbox()
     if bbox: cell = cell.crop(bbox)
     cell.thumbnail((90,90),Image.Resampling.LANCZOS)
