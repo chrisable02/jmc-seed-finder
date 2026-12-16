@@ -1,0 +1,36 @@
+name: Build seed map
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '3.1.64'
+      - run: |
+          unzip -q 'cubiomes-master (1).zip' -d vendor
+          mkdir -p dist
+          cp index.html worker.js dist/
+          cp vendor/cubiomes-master/LICENSE dist/CUBIOMES-LICENSE.txt
+          cd vendor/cubiomes-master
+          emcc ../../engine.c -I. $(find . -maxdepth 1 -name '*.c' ! -name 'tests.c' ! -name 'test.c' ! -name 'main.c') $(find features loot -name '*.c') -O3 -fwrapv -sALLOW_MEMORY_GROWTH=1 -sMODULARIZE=1 -sEXPORT_NAME=Engine -sEXPORTED_FUNCTIONS=_init,_tile -o ../../dist/engine.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
