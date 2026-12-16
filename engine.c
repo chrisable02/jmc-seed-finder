@@ -19,7 +19,7 @@ int *structure_points(int type,int x0,int z0,int x1,int z1){
  markers[0]=n;return markers;
 }
 int biome_score(uint32_t lo,uint32_t hi,int radius,int underground,int mushroom,int all){
- init(0,lo,hi);if(mushroom>0){int hit=0;for(int z=-mushroom;z<=mushroom&&!hit;z++)for(int x=-mushroom;x<=mushroom;x++){if(x< -radius||x>=radius||z< -radius||z>=radius||x*x+z*z>mushroom*mushroom)continue;if(getBiomeAt(&g,1,x,63,z)==mushroom_fields){hit=1;break;}}if(!hit)return -1;}if(!all)return 257;unsigned char seen[256]={0};int total=0,found=0;
+ init(0,lo,hi);if(mushroom>0){int candidate=0;for(int z=-mushroom-8;z<=mushroom+8&&!candidate;z+=4)for(int x=-mushroom-8;x<=mushroom+8;x+=4){if(sampleBiomeNoise(&g.bn,0,x>>2,0,z>>2,0,SAMPLE_NO_DEPTH)==mushroom_fields){candidate=1;break;}}if(!candidate)return -1;int hit=0;for(int z=-mushroom;z<=mushroom&&!hit;z++)for(int x=-mushroom;x<=mushroom;x++){if(x< -radius||x>=radius||z< -radius||z>=radius||x*x+z*z>mushroom*mushroom)continue;if(getBiomeAt(&g,1,x,63,z)==mushroom_fields){hit=1;break;}}if(!hit)return -1;}if(!all)return 257;unsigned char seen[256]={0};int total=0,found=0;
  for(int b=0;b<256;b++)if(isOverworld(g.mc,b)&&biomeExists(g.mc,b)&&(underground||(b!=lush_caves&&b!=dripstone_caves&&b!=deep_dark&&b!=sulfur_caves&&b!=ice_caves)))total++;
  for(int z=-radius;z<radius;z+=16)for(int x=-radius;x<radius;x+=16){int b=sampleBiomeNoise(&g.bn,0,x>>2,0,z>>2,0,SAMPLE_NO_DEPTH);if(b>=0&&b<256)seen[b]=1;if(underground){for(int y=-48;y<=48;y+=32){b=getBiomeAt(&g,4,x>>2,y>>2,z>>2);if(b>=0&&b<256)seen[b]=1;}}}
  for(int b=0;b<256;b++)if(seen[b]&&isOverworld(g.mc,b)&&biomeExists(g.mc,b)&&(underground||(b!=lush_caves&&b!=dripstone_caves&&b!=deep_dark&&b!=sulfur_caves&&b!=ice_caves)))found++;
