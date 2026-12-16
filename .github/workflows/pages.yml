@@ -43,6 +43,7 @@ jobs:
           cp index.html dist/preview24.html
           cp index.html dist/preview25.html
           cp index.html dist/preview26.html
+          cp index.html dist/preview27.html
           cp vendor/cubiomes-master/LICENSE dist/CUBIOMES-LICENSE.txt
           cd vendor/cubiomes-master
           emcc ../../engine.c -I. $(find . -maxdepth 1 -name '*.c' ! -name 'tests.c' ! -name 'test.c' ! -name 'main.c') $(find features loot -name '*.c') -O3 -fwrapv -sALLOW_MEMORY_GROWTH=1 -sMODULARIZE=1 -sEXPORT_NAME=Engine -sEXPORTED_FUNCTIONS=_init,_tile,_structure_points,_biome_score,_biome_histogram,_near_biome,_terrain_height,_verify_biomes -o ../../dist/engine.js
