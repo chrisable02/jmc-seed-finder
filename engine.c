@@ -27,3 +27,5 @@ int biome_score(uint32_t lo,uint32_t hi,int radius,int underground,int mushroom,
  for(int b=0;b<256;b++)if(seen[b]&&isOverworld(g.mc,b)&&biomeExists(g.mc,b)&&(underground||(b!=lush_caves&&b!=dripstone_caves&&b!=deep_dark&&b!=sulfur_caves&&b!=ice_caves)))found++;
  return total*256+found;
 }
+
+int near_biome(int biome,int radius,int border){int candidate=0;for(int z=-radius-8;z<=radius+8&&!candidate;z+=4)for(int x=-radius-8;x<=radius+8;x+=4)if(sampleBiomeNoise(&g.bn,0,x>>2,0,z>>2,0,SAMPLE_NO_DEPTH)==biome){candidate=1;break;}if(!candidate)return 0;for(int z=-radius;z<=radius;z++)for(int x=-radius;x<=radius;x++){if(x< -border||x>=border||z< -border||z>=border||x*x+z*z>radius*radius)continue;if(getBiomeAt(&g,1,x,63,z)==biome)return 1;}return 0;}
