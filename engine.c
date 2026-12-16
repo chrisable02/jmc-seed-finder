@@ -1,9 +1,26 @@
 #include "generator.h"
 #include "util.h"
+#include "finders.h"
+#include <math.h>
 #include <stdlib.h>
 #include <stdint.h>
 static Generator g;
 static unsigned char colors[256][3];
 static unsigned char pixels[256*256*4];
 void init(int dim, uint32_t lo, uint32_t hi){setupGenerator(&g,MC_26_4,0);applySeed(&g,dim,((uint64_t)hi<<32)|lo);initBiomeColors(colors);}
-unsigned char *tile(int x,int z,int scale,int y,int sw,int sh){Range r={.scale=scale,.x=x,.z=z,.sx=sw,.sz=sh,.y=scale==1?y:y/4,.sy=1};int *a=allocCache(&g,r);if(!a)return 0;if(genBiomes(&g,a,r)){free(a);return 0;}for(int i=0;i<sw*sh;i++){int b=a[i]&255;for(int k=0;k<3;k++)pixels[i*4+k]=colors[b][k];pixels[i*4+3]=255;}free(a);return pixels;}
+unsigned char *tile(int x,int z,int scale,int y,int sw,int sh,int underground){Range r={.scale=scale,.x=x,.z=z,.sx=sw,.sz=sh,.y=scale==1?y:y/4,.sy=1};int *a=allocCache(&g,r);if(!a)return 0;if(genBiomes(&g,a,r)){free(a);return 0;}for(int i=0;i<sw*sh;i++){int b=a[i]&255;if(!underground&&g.dim==0&&(b==lush_caves||b==dripstone_caves||b==deep_dark)){int xx=(x+i%sw)*scale,zz=(z+i/sw)*scale;b=sampleBiomeNoise(&g.bn,0,xx>>2,0,zz>>2,0,SAMPLE_NO_DEPTH)&255;}for(int k=0;k<3;k++)pixels[i*4+k]=colors[b][k];pixels[i*4+3]=255;}free(a);return pixels;}
+
+static int markers[120000];
+int *structure_points(int type,int x0,int z0,int x1,int z1){
+ int n=0;StructureConfig sc;Pos p;
+ if(type==Stronghold&&g.dim==0){StrongholdIter it;initFirstStronghold(&it,g.mc,g.seed);for(int i=0;i<128;i++){nextStronghold(&it,&g);p=it.pos;if(p.x>=x0&&p.x<x1&&p.z>=z0&&p.z<z1){markers[1+n*2]=p.x;markers[2+n*2]=p.z;n++;}}}
+ else if(getStructureConfig(type,g.mc,&sc)&&sc.dim==g.dim&&sc.regionSize>0){int step=sc.regionSize*16;for(int z=(int)floor((double)z0/step);z<=(int)floor((double)z1/step)&&n<59999;z++)for(int x=(int)floor((double)x0/step);x<=(int)floor((double)x1/step)&&n<59999;x++){if(getStructurePos(type,g.mc,g.seed,x,z,&p)&&p.x>=x0&&p.x<x1&&p.z>=z0&&p.z<z1&&isViableStructurePos(type,&g,p.x,p.z,0)){markers[1+n*2]=p.x;markers[2+n*2]=p.z;n++;}}}
+ markers[0]=n;return markers;
+}
+int biome_score(uint32_t lo,uint32_t hi,int radius,int underground){
+ init(0,lo,hi);unsigned char seen[256]={0};int total=0,found=0;
+ for(int b=0;b<256;b++)if(isOverworld(g.mc,b)&&biomeExists(g.mc,b)&&(underground||(b!=lush_caves&&b!=dripstone_caves&&b!=deep_dark)))total++;
+ for(int z=-radius;z<radius;z+=16)for(int x=-radius;x<radius;x+=16){int b=sampleBiomeNoise(&g.bn,0,x>>2,0,z>>2,0,SAMPLE_NO_DEPTH);if(b>=0&&b<256)seen[b]=1;if(underground){for(int y=-48;y<=48;y+=32){b=getBiomeAt(&g,4,x>>2,y>>2,z>>2);if(b>=0&&b<256)seen[b]=1;}}}
+ for(int b=0;b<256;b++)if(seen[b]&&isOverworld(g.mc,b)&&biomeExists(g.mc,b)&&(underground||(b!=lush_caves&&b!=dripstone_caves&&b!=deep_dark)))found++;
+ return total*256+found;
+}
