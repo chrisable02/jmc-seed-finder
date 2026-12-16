@@ -24,6 +24,7 @@ jobs:
           cp index.html worker.js structure-icons.png dist/
           cp index.html dist/preview6.html
           cp index.html dist/preview7.html
+          cp index.html dist/preview8.html
           cp vendor/cubiomes-master/LICENSE dist/CUBIOMES-LICENSE.txt
           cd vendor/cubiomes-master
           emcc ../../engine.c -I. $(find . -maxdepth 1 -name '*.c' ! -name 'tests.c' ! -name 'test.c' ! -name 'main.c') $(find features loot -name '*.c') -O3 -fwrapv -sALLOW_MEMORY_GROWTH=1 -sMODULARIZE=1 -sEXPORT_NAME=Engine -sEXPORTED_FUNCTIONS=_init,_tile,_structure_points,_biome_score -o ../../dist/engine.js
