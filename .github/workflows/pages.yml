@@ -22,6 +22,8 @@ jobs:
           unzip -q 'cubiomes-master (1).zip' -d vendor
           mkdir -p dist
           cp index.html worker.js structure-icons.png spawn-icon.png dist/
+          python -m pip install Pillow
+          python prepare-icons.py
           cp index.html dist/preview6.html
           cp index.html dist/preview7.html
           cp index.html dist/preview8.html
