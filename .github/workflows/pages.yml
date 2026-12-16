@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
 permissions:
   contents: read
   pages: write
@@ -19,6 +22,7 @@ jobs:
           unzip -q 'cubiomes-master (1).zip' -d vendor
           mkdir -p dist
           cp index.html worker.js dist/
+          cp index.html dist/preview6.html
           cp vendor/cubiomes-master/LICENSE dist/CUBIOMES-LICENSE.txt
           cd vendor/cubiomes-master
           emcc ../../engine.c -I. $(find . -maxdepth 1 -name '*.c' ! -name 'tests.c' ! -name 'test.c' ! -name 'main.c') $(find features loot -name '*.c') -O3 -fwrapv -sALLOW_MEMORY_GROWTH=1 -sMODULARIZE=1 -sEXPORT_NAME=Engine -sEXPORTED_FUNCTIONS=_init,_tile,_structure_points,_biome_score -o ../../dist/engine.js
