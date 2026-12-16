@@ -13,7 +13,8 @@ unsigned char *tile(int x,int z,int scale,int y,int sw,int sh,int underground){R
 static int markers[120000];
 int *structure_points(int type,int x0,int z0,int x1,int z1){
  int n=0;StructureConfig sc;Pos p;
- if(type==Stronghold&&g.dim==0){StrongholdIter it;initFirstStronghold(&it,g.mc,g.seed);for(int i=0;i<128;i++){nextStronghold(&it,&g);p=it.pos;if(p.x>=x0&&p.x<x1&&p.z>=z0&&p.z<z1){markers[1+n*2]=p.x;markers[2+n*2]=p.z;n++;}}}
+ if(type==1000&&g.dim==0){p=getSpawn(&g);if(p.x>=x0&&p.x<x1&&p.z>=z0&&p.z<z1){markers[1]=p.x;markers[2]=p.z;n=1;}}
+ else if(type==Stronghold&&g.dim==0){StrongholdIter it;initFirstStronghold(&it,g.mc,g.seed);for(int i=0;i<128;i++){nextStronghold(&it,&g);p=it.pos;if(p.x>=x0&&p.x<x1&&p.z>=z0&&p.z<z1){markers[1+n*2]=p.x;markers[2+n*2]=p.z;n++;}}}
  else if(getStructureConfig(type,g.mc,&sc)&&sc.dim==g.dim&&sc.regionSize>0){int step=sc.regionSize*16;for(int z=(int)floor((double)z0/step);z<=(int)floor((double)z1/step)&&n<59999;z++)for(int x=(int)floor((double)x0/step);x<=(int)floor((double)x1/step)&&n<59999;x++){if(getStructurePos(type,g.mc,g.seed,x,z,&p)&&p.x>=x0&&p.x<x1&&p.z>=z0&&p.z<z1&&isViableStructurePos(type,&g,p.x,p.z,0)){markers[1+n*2]=p.x;markers[2+n*2]=p.z;n++;}}}
  markers[0]=n;return markers;
 }
