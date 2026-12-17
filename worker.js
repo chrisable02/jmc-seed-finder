@@ -59,12 +59,12 @@ function analyzeSurface({data,start,n,step,center}) {
   return {dappled:100*dappled/len,extras,warmRatio,quadrants,centralComplete};
 }
 function pass(r) {
-  return [r.center,r.centralComplete&&r.warmRatio>=0.5&&r.quadrants===15,r.dappled>=1,r.extras>=2,r.huts>=5,r.total>0&&r.found===r.total];
+  return [r.center,r.centralComplete&&r.warmRatio>=0.5&&r.quadrants===15,r.dappled>=0.9,r.extras>=2,r.huts>=4,r.total>0&&r.found===r.total];
 }
 function score(r) {
   const directions=[1,2,4,8].filter(n=>r.quadrants&n).length/4;
   const warmth=r.centralComplete?0.5*Math.min(1,r.warmRatio/0.5)+0.5*directions:0;
-  return 100*((r.center?1:0)+warmth+Math.min(1,r.dappled/1)+Math.min(1,r.extras/2)+Math.min(1,r.huts/5)+(r.total?r.found/r.total:0))/6;
+  return 100*((r.center?1:0)+warmth+Math.min(1,r.dappled/0.9)+Math.min(1,r.extras/2)+Math.min(1,r.huts/4)+(r.total?r.found/r.total:0))/6;
 }
 function searchSeed(m,seed) {
   const bits=BigInt.asUintN(64,BigInt(seed)),lo=Number(bits&4294967295n),hi=Number(bits>>32n);
@@ -77,8 +77,8 @@ function searchSeed(m,seed) {
   if(raw<0)throw Error('Biome score failed');
   let r={seed,center:true,huts,...coarse,found:raw&255,total:raw>>8,dense:false};
   // Spend the dense pass only on close candidates; near misses remain clearly marked.
-  if(huts>=5 && coarse.centralComplete && coarse.warmRatio>=0.40 &&
-      coarse.quadrants===15 && coarse.extras>=1 && coarse.dappled>=0.85 && r.total-r.found<=3) {
+  if(huts>=4 && coarse.centralComplete && coarse.warmRatio>=0.40 &&
+      coarse.quadrants===15 && coarse.extras>=1 && coarse.dappled>=0.75 && r.total-r.found<=3) {
     r={...r,...analyzeSurface(readSurface(m,4)),dense:true};
     if(pass(r).slice(0,5).every(Boolean)) {
       const v=m._verify_biomes(R,1);r.found=v&255;r.total=v>>8;r.biomesDense=true;
