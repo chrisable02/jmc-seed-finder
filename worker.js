@@ -6,7 +6,7 @@ const words=new Uint32Array(256);
 function runBatch(m,d) {
   key='';
   const results=[], batch=[], explicit=d.seeds||(d.seed!=null?[d.seed]:null);
-  let checked=0,centerRejected=0;
+  let checked=0,centerRejected=0,hutsPassedOnly=0;
   const limit=explicit?explicit.length:words.length/2;
   if(!explicit)crypto.getRandomValues(words);
   const until=performance.now()+75;
@@ -21,7 +21,7 @@ function runBatch(m,d) {
     const r=d.season7?searchSeed(m,lo,hi):searchOne(m,d,lo,hi);
     checked++;
     if(d.season7){
-      if(r?.rejected)centerRejected++;
+      if(r?.rejected){centerRejected++;if(r.huts>=4)hutsPassedOnly++;}
       else if(r){
         r.seed=seedText(lo,hi);results.push(r);
         if(r.match)break;
@@ -32,7 +32,7 @@ function runBatch(m,d) {
     }
     if(!explicit&&performance.now()>=until)break;
   }
-  postMessage(d.season7?{checked,results,centerRejected}:{checked,batch});
+  postMessage(d.season7?{checked,results,centerRejected,hutsPassedOnly}:{checked,batch});
 }
 function seedText(lo,hi) {
   return BigInt.asIntN(64,(BigInt(hi)<<32n)|BigInt(lo)).toString();
@@ -123,20 +123,21 @@ function searchSeed(m,lo,hi){
   const origin=m._tile(0,0,1,63,1,1,1);
   if(!origin)throw Error('Origin check failed');
   if(m.HEAPU8[origin+4]!==PLAINS)return null;
-  const raw=m._biome_score(lo,hi,R,1,0,1);
-  if(raw<0)throw Error('Biome score failed');
-  if(!(raw>>8)||(raw&255)!==(raw>>8))return {rejected:true};
   const p=m._structure_points(HUT,-R,-R,R,R)>>2;
   const huts=m.HEAP32[p];
+  if(huts<4)return {rejected:true,huts};
+  const raw=m._biome_score(lo,hi,R,1,0,1);
+  if(raw<0)throw Error('Biome score failed');
+  if(!(raw>>8)||(raw&255)!==(raw>>8))return {rejected:true,huts};
   const coarse=analyzeSurface(readSurface(m,16));
   let r={center:true,huts,...coarse,found:raw&255,total:raw>>8,dense:false};
   // Allow margin for shoreline and forest boundaries on the coarse grid.
-  if(huts>=4 && coarse.islands>=1 && coarse.dappled>=0.65){
+  if(coarse.islands>=1 && coarse.dappled>=0.65){
     r={...r,...analyzeSurface(readSurface(m,4)),dense:true};
     if(pass(r).every(Boolean)){
       const v=m._verify_biomes(R,1);
       r.found=v&255;r.total=v>>8;r.biomesDense=true;
-      if(r.total<=0||r.found!==r.total)return {rejected:true};
+      if(r.total<=0||r.found!==r.total)return {rejected:true,huts};
     }
   }
   r.passes=pass(r);r.score=score(r);
