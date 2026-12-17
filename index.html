@@ -49,13 +49,13 @@ dialog .savedCard [hidden]{display:none!important}dialog .savedCard .savedAction
 <p class="seasonNote">Java 26.4 · 6,000 × 6,000 world</p>
 <button type="button" class="primary" id="seasonStart">Find the Perfect Season 7 Seed</button>
 <details class="seasonCriteria"><summary>Required Conditions</summary><ul>
-<li>Mushroom Fields at exactly (0, 0)</li><li>Warm Ocean on all four sides of the central island, at least 50% of its sampled coastline</li><li>At least 0.9% Dappled Forest</li><li>Two more separate Mushroom islands, over 500 blocks from origin and inside the border</li><li>At least 4 Witch Huts</li><li>All Overworld biomes, including caves</li>
-</ul><p class="seasonNote">Coarse 16-block samples screen candidates. Promising worlds use 4-block sampling. Coastlines, biome coverage and viable structure positions are estimates; verify a match in Minecraft.</p></details>
+<li>Plains at exactly (0, 0), Y = 63</li><li>At least 0.8% Dappled Forest</li><li>At least 2 separate Mushroom Islands entirely inside the border</li><li>At least 4 Witch Huts</li><li>All Overworld biomes, including caves</li>
+</ul><p class="seasonNote">Coarse 16-block samples screen candidates. Promising worlds use 4-block sampling. Island boundaries, biome coverage and hut positions are estimates. Verify a match in Minecraft.</p></details>
 <label for="seasonCpu">Search Speed (CPU Workers)</label><select id="seasonCpu"><option value="1">Low (1)</option><option value="2">Balanced (2)</option><option value="4" selected>Fast (4)</option><option value="8">Maximum (8)</option></select>
 <div class="pair"><button id="seasonPause" disabled>Pause</button><button id="seasonStop" disabled>Stop</button></div>
 <p class="seasonNote" id="seasonStatus" role="status" aria-live="polite">Ready to search</p>
 <div class="seasonStats"><div><small>Seeds Checked</small><strong id="seasonChecked">0</strong></div><div><small>Seeds / Sec</small><strong id="seasonRate">0</strong></div><div><small>Elapsed</small><strong id="seasonElapsed">0s</strong></div><div><small>Matches</small><strong id="seasonPerfect">0</strong></div></div>
-<details class="seasonCriteria"><summary>Condition Pass Counts</summary><p class="seasonNote">New seeds must have Mushroom Fields at origin and all Overworld biomes before the remaining checks. Earlier pass counts are retained.</p><div id="seasonCounts"></div></details>
+<details class="seasonCriteria"><summary>Condition Pass Counts</summary><p class="seasonNote">The finder checks Plains at the origin first. Only seeds with every Overworld biome advance to the other checks.</p><div id="seasonCounts"></div></details>
 <h4>Best Candidates <span id="seasonBestCount"></span></h4><p class="seasonNote">Top 10 close matches with every Overworld biome, saved in this browser. New candidates glow until you click to inspect them.</p>
 <div id="seasonCandidates"></div><button id="seasonReset" type="button">Clear Search History</button></div><h4 class="normalSearchTitle">Custom Search</h4><label><input type="checkbox" id="allBiomes" checked>Require All Biomes Within Border</label><input type="checkbox" id="requireCaves" checked hidden><label><input type="checkbox" id="mushroom">Mushroom Fields at Origin (0, 0)</label><div id="customFilters"></div><div id="structureFilters"></div><button id="addStructure">+ Add Structure Requirement</button><button id="addFilter">+ Add Biome Requirement</button><button class="primary" id="search">Start Seed Search</button><label><input type="checkbox" id="continuous" checked>Continue After Match</label><h4>Search Controls</h4><label for="cpu">CPU Workers</label><select id="cpu"><option value="2">Low (2)</option><option value="4">Balanced (4)</option><option value="8" selected>Fast (8)</option></select><button id="pause">Pause Search</button><button id="stop">Stop Search</button><p id="stats">Ready</p><div id="matches"></div></div><div class="sidepanel" data-panel="saved" hidden><h3>Saved Worlds</h3><label for="saveName">World Name</label><input id="saveName" placeholder="World Name"><button class="primary" id="saveSeed">Save Current World</button><div class="pair"><button id="compare">Compare Worlds</button><button id="exportSaved">Export List</button></div><h4>World Library</h4><input id="savedSearch" placeholder="Search Saved Worlds"><select id="savedSort"><option value="recent">Recently Saved</option><option value="name">Name A–Z</option><option value="favorite">Favorites First</option></select><div id="saved"></div></div><div class="sidepanel" data-panel="planning" hidden><h3>World Planning</h3><label for="markerName">Marker Name</label><input id="markerName" placeholder="Marker Name"><button id="addMarker">Add Marker at Center</button><label>District Radius (Blocks)</label><input id="districtRadius" type="number" min="1" value="200"><button id="district">Add District at Center</button><button id="clearMarkers">Clear Markers</button><h4>Map Utilities</h4><button id="measure">Measure Distance</button><button id="exportMap">Export Visible Map</button><button id="clearCache">Clear Tile Cache</button><button id="fullscreen">Fullscreen</button></div></div></aside><section><canvas id="map"></canvas><div style="position:absolute;top:12px;right:12px;width:44px"><button id="plus">+</button><button id="minus">−</button></div><div id="hoverInfo" style="position:absolute;top:12px;left:12px;background:#101613ee;padding:10px;border-radius:6px;pointer-events:none">Hover over the map</div><div id="status">Loading engine…</div></section></main></div><script>
 const $=id=>document.getElementById(id),c=$('map'),ctx=c.getContext('2d');let w,swWorker;let frame=0,zoomTimer=0,interacting=false;function redraw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render()})}let points=[],structureKey="",searchWorker=null,checked=0;const names={1000:"World Spawn",1:"Desert Pyramid",2:"Jungle Temple",3:"Witch Hut",4:"Igloo",5:"Village",6:"Ocean Ruin",7:"Shipwreck",8:"Ocean Monument",9:"Woodland Mansion",10:"Pillager Outpost",11:"Ruined Portal",12:"Nether Ruined Portal",13:"Ancient City",14:"Buried Treasure",15:"Mineshaft",18:"Nether Fortress",19:"Bastion Remnant",20:"Nether Fossil",21:"End City",24:"Trail Ruins",25:"Trial Chambers",26:"Abandoned Camp",27:"Stronghold"};function readLocal(key){try{return JSON.parse(localStorage.getItem(key)||"[]")}catch{return []}}function writeLocal(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}let planMarkers=readLocal("jmc-plan"),measurePoints=[],measuring=false;const selected=new Set([1000]);const icons={1000:"🧭",1:"🔺",2:"🏯",3:"🛖",4:"🧊",5:"🏘️",6:"🏚️",7:"🚢",8:"🔱",9:"🏰",10:"🏴",11:"🟪",12:"🟪",13:"💀",14:"💰",15:"⛏️",18:"🏯",19:"🧱",20:"🦴",21:"🏙️",24:"🏺",25:"⚔️",26:"⛺",27:"👁️"};const spriteSlots={5:0,8:1,7:2,15:3,13:4,9:6,1:7,2:8,4:9,10:10,11:11,12:11,14:12,3:13,27:14,6:15,24:16,25:17,26:18};const spawnIcon=new Image();spawnIcon.src="spawn-icon.png?v=34";spawnIcon.onload=()=>render();const sprite=new Image();sprite.src='structure-icons.png?v=34';sprite.onload=()=>render();const biomeNames={"0":"Ocean","1":"Plains","2":"Desert","3":"Windswept Hills","4":"Forest","5":"Taiga","6":"Swamp","7":"River","8":"Nether Wastes","9":"The End","10":"Frozen Ocean","11":"Frozen River","12":"Snowy Plains","14":"Mushroom Fields","16":"Beach","21":"Jungle","23":"Sparse Jungle","24":"Deep Ocean","25":"Stony Shore","26":"Snowy Beach","27":"Birch Forest","29":"Dark Forest","30":"Snowy Taiga","32":"Old Growth Pine Taiga","33":"Old Growth Spruce Taiga","34":"Windswept Forest","35":"Savanna","36":"Savanna Plateau","37":"Badlands","38":"Wooded Badlands","40":"Small End Islands","41":"End Midlands","42":"End Highlands","43":"End Barrens","44":"Warm Ocean","45":"Lukewarm Ocean","46":"Cold Ocean","48":"Deep Lukewarm Ocean","49":"Deep Cold Ocean","50":"Deep Frozen Ocean","127":"The Void","129":"Sunflower Plains","131":"Windswept Gravelly Hills","132":"Flower Forest","140":"Ice Spikes","155":"Old Growth Birch Forest","160":"Old Growth Spruce Taiga","163":"Windswept Savanna","165":"Eroded Badlands","168":"Bamboo Jungle","170":"Soul Sand Valley","171":"Crimson Forest","172":"Warped Forest","173":"Basalt Deltas","174":"Dripstone Caves","175":"Lush Caves","177":"Meadow","178":"Grove","179":"Snowy Slopes","180":"Jagged Peaks","181":"Frozen Peaks","182":"Stony Peaks","183":"Deep Dark","184":"Mangrove Swamp","185":"Cherry Grove","186":"Pale Garden","187":"Sulfur Caves","188":"Dappled Forest","189":"Ice Caves"};let cx=0,cz=0,scale=16,id=0,cache=new Map(),pending=new Set(),drag=null,timer;const sessions=new Map();let mapKey='',mapSerial=0;const levels=[1,4,16,64,256];const q=new URLSearchParams(location.search);if(q.has('structures')){selected.clear();for(const t of q.get('structures').split(','))if(t!==''&&names[+t])selected.add(+t)}for(const k of ['terrain','slime','grid','underground'])if(q.has(k))$(k).checked=q.get(k)==='1';if(q.get('embed')==='1')document.body.classList.add('mapOnly');document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b===btn)));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==btn.dataset.tab)});for(const k of ['seed','dim','x','z','border'])if(q.has(k))$(k).value=q.get(k);function seed(){let s=$('seed').value.trim();if(/^[+-]?\d+$/.test(s))return BigInt.asIntN(64,BigInt(s)).toString();let h=0;for(let i=0;i<s.length;i++)h=(Math.imul(h,31)+s.charCodeAt(i))|0;return String(h)}function border(){return Math.max(0,Math.min(30000000,Math.floor(+$("border").value||0)))}function clamp(){const b=border();if(b){const mx=Math.max(0,b-c.parentElement.clientWidth*scale/2),mz=Math.max(0,b-c.parentElement.clientHeight*scale/2);cx=Math.max(-mx,Math.min(mx,cx));cz=Math.max(-mz,Math.min(mz,cz))}}function fit(){const b=border();if(b){cx=cz=0;scale=Math.max(.25,2*b/Math.max(1,Math.min(c.parentElement.clientWidth,c.parentElement.clientHeight)-48));$("x").value=$("z").value=0;render()}}function zoom(f,px=c.parentElement.clientWidth/2,py=c.parentElement.clientHeight/2){const old=scale;scale=Math.max(.25,Math.min(border()?Math.max(.25,2*border()/Math.max(1,Math.min(c.parentElement.clientWidth,c.parentElement.clientHeight)-48)):1024,scale*f));cx+=(px-c.parentElement.clientWidth/2)*(old-scale);cz+=(py-c.parentElement.clientHeight/2)*(old-scale);clamp();$("x").value=Math.round(cx);$("z").value=Math.round(cz);redraw()}function render(){clamp();$('x').value=Math.round(cx);$('z').value=Math.round(cz);const W=c.parentElement.clientWidth,H=c.parentElement.clientHeight;if(!W||!H)return;if(c.width!==W||c.height!==H){c.width=W;c.height=H}ctx.fillStyle='#090d0a';ctx.fillRect(0,0,W,H);ctx.imageSmoothingEnabled=false;const left=cx-W*scale/2,top=cz-H*scale/2;const b=border(),right=left+W*scale,bottom=top+H*scale,loX=b?Math.max(left,-b):left,loZ=b?Math.max(top,-b):top,hiX=b?Math.min(right,b):right,hiZ=b?Math.min(bottom,b):bottom;const res=levels.filter(v=>v<=scale&&(+$('dim').value===0||v<=64)).pop()||1;ctx.save();if(b){ctx.beginPath();ctx.rect((-b-left)/scale,(-b-top)/scale,2*b/scale,2*b/scale);ctx.clip()}let missing=false;for(let z=Math.floor(loZ/(256*res))*256;z*res<hiZ&&!missing;z+=256)for(let x=Math.floor(loX/(256*res))*256;x*res<hiX;x+=256){const ax=b?Math.max(x,Math.ceil(-b/res)):x,az=b?Math.max(z,Math.ceil(-b/res)):z,bx=b?Math.min(x+256,Math.ceil(b/res)):x+256,bz=b?Math.min(z+256,Math.ceil(b/res)):z+256;if(bx>ax&&bz>az&&!cache.has([id,res,ax,az,bx-ax,bz-az].join(':'))){missing=true;break}}if(missing){for(let level=levels.length-1;level>=0;level--){
@@ -166,11 +166,18 @@ $("grid").onchange=redraw;filters();
 if(!q.has('x')&&!q.has('z')&&border())scale=Math.max(.25,2*border()/Math.max(1,Math.min(c.parentElement.clientWidth,c.parentElement.clientHeight)-48));generate();new ResizeObserver(render).observe(c);c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect(),x=Math.floor(cx+(e.clientX-r.left-r.width/2)*scale),z=Math.floor(cz+(e.clientY-r.top-r.height/2)*scale),b=border();if(b&&(x< -b||x>=b||z< -b||z>=b)){$('hoverInfo').textContent='Outside world border';return}const res=levels.filter(v=>v<=scale&&(+$('dim').value===0||v<=64)).pop()||1;let biome='Loading biome…';for(const t of cache.values()){if(t.level!==res)continue;const a=res,tx=t.tx,tz=t.tz,sw=t.width,sh=t.height;const xx=Math.floor(x/a)-tx,zz=Math.floor(z/a)-tz;if(xx>=0&&xx<sw&&zz>=0&&zz<sh&&t.biomes){const n=t.biomes[zz*sw+xx];biome=(biomeNames[n]||'Biome '+n)+(t.heights?' · Estimated Y: '+Math.round(t.heights[zz*sw+xx]):'');break}}const p=points.find(([t,a,b])=>selected.has(t)&&Math.hypot(a-x,b-z)<10*scale);$('hoverInfo').textContent='X: '+x+'  ·  Z: '+z+'  ·  '+biome+(p?'  ·  '+names[p[0]]:'')});c.addEventListener('pointerleave',()=>{$('hoverInfo').textContent='Hover over the map'});
 
 ;(()=>{
-const KEY='jmc-season7-search-v2', labels=['Mushroom Fields at origin','Warm Ocean coastline','Dappled Forest ≥ 0.9%','Two additional islands','Four Witch Huts','All Overworld biomes'];
-const fresh=()=>({checked:0,counts:[0,0,0,0,0,0],perfect:0,elapsed:0,best:[],recheck:[],seen:[]});
-function hasAllBiomes(r){return r.total>0&&r.found===r.total;}
-function restore(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.counts)&&s.counts.length===6&&Array.isArray(s.best))return {...fresh(),...s,best:s.best.filter(hasAllBiomes).slice(0,10)};const old=JSON.parse(localStorage.getItem('jmc-season7-search-v1'));if(Array.isArray(old?.best))return {...fresh(),recheck:[...new Set(old.best.map(r=>r.seed).filter(s=>typeof s==='string'&&/^-?\d+$/.test(s)))].slice(0,10)};}catch{}return fresh();}
-let data=restore(),workers=[],mode='idle',since=0,runChecked=0,tick=0,storageTimer=0,recheckWorker=null;
+const KEY='jmc-season7-plains-v3', labels=['Plains at origin','Dappled Forest ≥ 0.8%','Two Mushroom Islands','Four Witch Huts','All Overworld biomes'];
+const fresh=()=>({checked:0,counts:labels.map(()=>0),perfect:0,elapsed:0,best:[],seen:[]});
+function hasAllBiomes(r){return r.center&&r.total>0&&r.found===r.total;}
+function restore(){
+  try{
+    const s=JSON.parse(localStorage.getItem(KEY));
+    if(s&&Array.isArray(s.counts)&&s.counts.length===labels.length&&Array.isArray(s.best))
+      return {...fresh(),...s,best:s.best.filter(hasAllBiomes).slice(0,10)};
+  }catch{}
+  return fresh();
+}
+let data=restore(),workers=[],mode='idle',since=0,runChecked=0,tick=0,storageTimer=0;
 const pending=new Set(),fmt=n=>Number(n||0).toLocaleString();
 function isUnseen(r){return !data.seen.includes(r.seed);}
 function markSeen(r){if(isUnseen(r)){data.seen.push(r.seed);persist();}}
@@ -189,14 +196,14 @@ function ui(refresh=false){
   $('seasonCounts').replaceChildren();
   labels.forEach((label,i)=>{const row=document.createElement('div');row.className='seasonCount';const left=document.createElement('span'),right=document.createElement('b');left.textContent=label;right.textContent=fmt(data.counts[i]);row.append(left,right);$('seasonCounts').append(row)});
   const box=$('seasonCandidates');box.replaceChildren();$('seasonBestCount').textContent=data.best.length?'('+data.best.length+'/10)':'';
-  if(!data.best.length){const p=document.createElement('p');p.className='seasonNote';p.textContent=data.recheck.length?'Start the search to recheck '+data.recheck.length+' previous candidates under the updated criteria.':'No candidates yet. Seeds must have Mushroom Fields at origin and every Overworld biome to appear here.';box.append(p)}
+  if(!data.best.length){const p=document.createElement('p');p.className='seasonNote';p.textContent='No candidates yet. Seeds must have Plains at the origin and every Overworld biome to appear here.';box.append(p)}
   for(const r of data.best){
     const button=document.createElement('button');button.className='seasonCandidate';button.type='button';
     const unseen=isUnseen(r);button.classList.toggle('isUnseen',unseen);
     const rank=document.createElement('strong'),seedLabel=document.createElement('b'),info=document.createElement('span'),missing=document.createElement('span');
-    rank.textContent=(r.match?'Sampled perfect match':r.score.toFixed(1)+'% fit')+' · '+r.passes.filter(Boolean).length+'/6';
+    rank.textContent=(r.match?'Sampled perfect match':Math.min(99.9,r.score).toFixed(1)+'% fit')+' · '+r.passes.filter(Boolean).length+'/'+labels.length;
     seedLabel.textContent=r.seed;
-    info.textContent=r.huts+' huts · '+r.extras+' extra islands · '+r.dappled.toFixed(2)+'% dappled · '+r.found+'/'+r.total+' biomes · '+Math.round(r.warmRatio*100)+'% warm coast';
+    info.textContent=r.huts+' huts · '+r.islands+' Mushroom Island'+(r.islands===1?'':'s')+' · '+(r.dappled<0.8&&r.dappled>=0.795?'<0.80':r.dappled.toFixed(2))+'% dappled · '+r.found+'/'+r.total+' biomes';
     missing.textContent=(r.dense?'4-block map':'16-block screening')+(r.biomesDense?' · dense biome check':'')+' · '+(r.passes.every(Boolean)?'All sampled criteria pass':'Missing: '+labels.filter((_,i)=>!r.passes[i]).join(', '));
     const rankRow=document.createElement('span');rankRow.className='seasonRankRow';rankRow.append(rank);
     if(unseen){const star=document.createElement('span');star.className='seasonNew';star.textContent='★ NEW';rankRow.append(star);}
@@ -209,15 +216,13 @@ function stash(r){
 }
 function settleClock(){if(mode==='running')data.elapsed+=performance.now()-since;}
 function stop(message){
-  settleClock();mode='idle';workers.forEach(w=>w.terminate());workers=[];pending.clear();recheckWorker=null;clearInterval(tick);tick=0;
+  settleClock();mode='idle';workers.forEach(w=>w.terminate());workers=[];pending.clear();clearInterval(tick);tick=0;
   $('seasonStatus').textContent=message;persist();ui(true);
 }
 function queue(w){
   if(mode!=='running'||pending.has(w))return;
   pending.add(w);
-  if(data.recheck.length&&!recheckWorker){
-    recheckWorker=w;w.postMessage({season7:true,seeds:data.recheck.slice(0,1)});
-  }else w.postMessage({season7:true});
+  w.postMessage({season7:true});
 }
 $('seasonStart').onclick=()=>{
   if(mode!=='idle')return;
@@ -226,12 +231,11 @@ $('seasonStart').onclick=()=>{
   mode='running';since=performance.now();runChecked=0;$('seasonStatus').textContent='Searching random seeds using '+count+' worker'+(count===1?'':'s')+'… Keep this tab open.';
   try{
     for(let i=0;i<count;i++){
-      const w=new Worker('worker.js?v=32');workers.push(w);
+      const w=new Worker('worker.js?v=plains-3');workers.push(w);
       w.onerror=e=>{if(mode!=='idle')stop('Search stopped: '+(e.message||'worker failed to load'));};
       w.onmessage=({data:msg})=>{
         if(!workers.includes(w))return;
         pending.delete(w);if(msg.error){stop('Search stopped: '+msg.error);return;}
-        if(w===recheckWorker){data.recheck.splice(0,msg.checked);recheckWorker=null;}
         data.checked+=msg.checked;runChecked+=msg.checked;data.counts[0]+=msg.centerRejected||0;
         let match=null;
         for(const r of msg.results){
@@ -256,8 +260,7 @@ $('seasonPause').onclick=()=>{
 $('seasonStop').onclick=()=>stop('Stopped. Best candidates saved; click Find to continue.');
 $('seasonReset').onclick=async()=>{if(mode!=='idle')return;if(!await confirmJmc('Clear Season 7 Search History?','This removes the search counts and the ten saved candidates in this browser. Saved Worlds are not affected.','Clear History'))return;if(mode!=='idle')return;data=fresh();persist();$('seasonStatus').textContent='Ready to search';ui(true);};
 addEventListener('pagehide',persist);
-if(data.recheck.length)$('seasonStatus').textContent='Criteria updated. Counts reset; previous best candidates will be rechecked when you start.';
-else if(data.checked)$('seasonStatus').textContent='Previous progress restored. Click Find to continue searching.';
+if(data.checked)$('seasonStatus').textContent='Previous progress restored. Click Find to continue searching.';
 persist();ui(true);
 })();
 </script></html>
