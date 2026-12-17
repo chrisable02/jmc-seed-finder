@@ -241,7 +241,7 @@ $('seasonStart').onclick=()=>{
         else if(msg.centerRejected&&$('seasonCounts').firstChild)$('seasonCounts').firstChild.lastChild.textContent=fmt(data.counts[0]);
         scheduleSave();
         if(match){stop('Sampled perfect match found! Verify in Minecraft before choosing Season 7.');view(match);return;}
-        if(mode==='paused'&&!pending.size){$('seasonStatus').textContent='Paused. Progress and candidates retained.'}
+        if(mode==='paused'&&!pending.size){ui();$('seasonStatus').textContent='Paused. Progress and candidates retained.'}
         queue(w);
       };
       queue(w);
