@@ -65,7 +65,7 @@ function searchOne(m,d,lo,hi) {
   return raw<0?rejected:{search:true,rejected:false,total:raw>>8,found:raw&255};
 }
 
-const R=3000, MUSHROOM=14, WARM=44, DAPPLED=188, HUT=3;
+const R=3000, MUSHROOM=14, PLAINS=1, DAPPLED=188, HUT=3;
 const oceans=new Uint8Array(256);
 for(const id of [0,10,24,44,45,46,48,49,50])oceans[id]=1;
 let surface=new Uint8Array(),visited=new Uint8Array(),work=new Int32Array();
@@ -81,63 +81,48 @@ function readSurface(m,step) {
     const view=m.HEAPU8.subarray(ptr+4*w*h,ptr+5*w*h);
     for(let j=0;j<h;j++) data.set(view.subarray(j*w,(j+1)*w),(z-start+j)*n+x-start);
   }
-  // The origin was checked at full resolution before sampling the map.
-  const center=-start*n-start; data[center]=MUSHROOM;
-  return {data,start,n,step,center};
+  return {data,n};
 }
 
-// Connected dry-biome landmasses, not disconnected pixels of one biome.
-// Rivers are treated as land connections so they cannot split an island.
-function analyzeSurface({data,start,n,step,center}) {
+// Count enclosed landmasses containing Mushroom Fields once each.
+// Rivers connect land. Islands cut off by the border do not count.
+function analyzeSurface({data,n}) {
   const len=data.length;
   if(visited.length<len){visited=new Uint8Array(len);work=new Int32Array(len);}
   const seen=visited,queue=work;
   seen.fill(0,0,len);
-  let dappled=0, extras=0, warm=0, coast=0, quadrants=0, centralComplete=false;
-  for(let i=0;i<len;i++) if(data[i]===DAPPLED) dappled++;
-  for(let i=0;i<len;i++) {
-    // Only components containing Mushroom Fields can affect the result.
+  let dappled=0,islands=0;
+  for(let i=0;i<len;i++){
+    if(data[i]===DAPPLED)dappled++;
     if(data[i]!==MUSHROOM||seen[i])continue;
-    let head=0,tail=0,hasCenter=false,touchesEdge=false,minDistanceSq=Infinity;
-    let localWarm=0,localCoast=0,localQuadrants=0;
-    queue[tail++]=i;seen[i]=1;
-      const visit=q=>{
-        if(oceans[data[q]]) {
-          localCoast++;
-          if(data[q]===WARM) {
-            localWarm++;
-            const qx=(q%n+start)*step,qz=(Math.floor(q/n)+start)*step;
-            // Divide coastal water into four directions from the origin.
-            localQuadrants|=Math.abs(qx)>=Math.abs(qz)?(qx>=0?1:2):(qz>=0?4:8);
-          }
-        } else if(!seen[q]) {seen[q]=1;queue[tail++]=q;}
-      };
-    while(head<tail) {
-      const p=queue[head++],x=p%n,z=Math.floor(p/n),wx=(x+start)*step,wz=(z+start)*step;
-      if(p===center) hasCenter=true;
-      minDistanceSq=Math.min(minDistanceSq,wx*wx+wz*wz);
-      if(x===0||x===n-1||z===0||z===n-1) touchesEdge=true;
+    let head=0,tail=0,touchesEdge=false;
+    const visit=q=>{
+      if(!seen[q]&&!oceans[data[q]]){seen[q]=1;queue[tail++]=q;}
+    };
+    visit(i);
+    while(head<tail){
+      const p=queue[head++],x=p%n,z=Math.floor(p/n);
+      if(x===0||x===n-1||z===0||z===n-1)touchesEdge=true;
       if(x>0)visit(p-1);if(x<n-1)visit(p+1);
       if(z>0)visit(p-n);if(z<n-1)visit(p+n);
     }
-    if(hasCenter){warm=localWarm;coast=localCoast;quadrants=localQuadrants;centralComplete=!touchesEdge;}
-    else if(!touchesEdge&&localCoast>0&&minDistanceSq>500*500)extras++;
+    if(!touchesEdge)islands++;
   }
-  const warmRatio=coast?warm/coast:0;
-  return {dappled:100*dappled/len,extras,warmRatio,quadrants,centralComplete};
+  return {dappled:100*dappled/len,islands};
 }
-function pass(r) {
-  return [r.center,r.centralComplete&&r.warmRatio>=0.5&&r.quadrants===15,r.dappled>=0.9,r.extras>=2,r.huts>=4,r.total>0&&r.found===r.total];
+function pass(r){
+  return [r.center,r.dappled>=0.8,r.islands>=2,r.huts>=4,r.total>0&&r.found===r.total];
 }
-function score(r) {
-  const directions=[1,2,4,8].filter(n=>r.quadrants&n).length/4;
-  const warmth=r.centralComplete?0.5*Math.min(1,r.warmRatio/0.5)+0.5*directions:0;
-  return 100*((r.center?1:0)+warmth+Math.min(1,r.dappled/0.9)+Math.min(1,r.extras/2)+Math.min(1,r.huts/4)+(r.total?r.found/r.total:0))/6;
+function score(r){
+  return 20*(Number(r.center)+Math.min(1,r.dappled/0.8)+Math.min(1,r.islands/2)+
+             Math.min(1,r.huts/4)+r.found/r.total);
 }
-function searchSeed(m,lo,hi) {
-  // Cheap exact origin check. This initializes the engine.
-  if(m._biome_score(lo,hi,R,0,-1,0)<0) return null;
-  // All Overworld biomes are mandatory before any other expensive checks.
+function searchSeed(m,lo,hi){
+  // A one-block tile with cave replacement disabled gives the exact biome at Y=63.
+  m._init(0,lo,hi);
+  const origin=m._tile(0,0,1,63,1,1,1);
+  if(!origin)throw Error('Origin check failed');
+  if(m.HEAPU8[origin+4]!==PLAINS)return null;
   const raw=m._biome_score(lo,hi,R,1,0,1);
   if(raw<0)throw Error('Biome score failed');
   if(!(raw>>8)||(raw&255)!==(raw>>8))return {rejected:true};
@@ -145,12 +130,12 @@ function searchSeed(m,lo,hi) {
   const huts=m.HEAP32[p];
   const coarse=analyzeSurface(readSurface(m,16));
   let r={center:true,huts,...coarse,found:raw&255,total:raw>>8,dense:false};
-  // Spend the dense pass only on close candidates; near misses remain clearly marked.
-  if(huts>=4 && coarse.centralComplete && coarse.warmRatio>=0.40 &&
-      coarse.quadrants===15 && coarse.extras>=1 && coarse.dappled>=0.75) {
+  // Allow margin for shoreline and forest boundaries on the coarse grid.
+  if(huts>=4 && coarse.islands>=1 && coarse.dappled>=0.65){
     r={...r,...analyzeSurface(readSurface(m,4)),dense:true};
-    if(pass(r).slice(0,5).every(Boolean)) {
-      const v=m._verify_biomes(R,1);r.found=v&255;r.total=v>>8;r.biomesDense=true;
+    if(pass(r).every(Boolean)){
+      const v=m._verify_biomes(R,1);
+      r.found=v&255;r.total=v>>8;r.biomesDense=true;
       if(r.total<=0||r.found!==r.total)return {rejected:true};
     }
   }
