@@ -45,7 +45,7 @@ dialog .savedCard [hidden]{display:none!important}dialog .savedCard .savedAction
 <p class="seasonNote">Java 26.4 · 6,000 × 6,000 world</p>
 <button type="button" class="primary" id="seasonStart">Find the Perfect Season 7 Seed</button>
 <details class="seasonCriteria"><summary>Required Conditions</summary><ul>
-<li>Mushroom Fields at exactly (0, 0)</li><li>Warm Ocean on all four sides of the central island, at least 50% of its sampled coastline</li><li>At least 1% Dappled Forest</li><li>Two more separate Mushroom islands, over 500 blocks from origin and inside the border</li><li>At least 5 Witch Huts</li><li>All Overworld biomes, including caves</li>
+<li>Mushroom Fields at exactly (0, 0)</li><li>Warm Ocean on all four sides of the central island, at least 50% of its sampled coastline</li><li>At least 0.9% Dappled Forest</li><li>Two more separate Mushroom islands, over 500 blocks from origin and inside the border</li><li>At least 4 Witch Huts</li><li>All Overworld biomes, including caves</li>
 </ul><p class="seasonNote">Coarse 16-block samples screen candidates. Promising worlds use 4-block sampling. Coastlines, biome coverage and viable structure positions are estimates; verify a match in Minecraft.</p></details>
 <label for="seasonCpu">Search Speed (CPU Workers)</label><select id="seasonCpu"><option value="1">Low (1)</option><option value="2">Balanced (2)</option><option value="4" selected>Fast (4)</option><option value="8">Maximum (8)</option></select>
 <div class="pair"><button id="seasonPause" disabled>Pause</button><button id="seasonStop" disabled>Stop</button></div>
@@ -88,10 +88,10 @@ $("grid").onchange=redraw;filters();
 if(!q.has('x')&&!q.has('z')&&border())scale=Math.max(.25,2*border()/Math.max(1,Math.min(c.parentElement.clientWidth,c.parentElement.clientHeight)-48));generate();new ResizeObserver(render).observe(c);c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect(),x=Math.floor(cx+(e.clientX-r.left-r.width/2)*scale),z=Math.floor(cz+(e.clientY-r.top-r.height/2)*scale),b=border();if(b&&(x< -b||x>=b||z< -b||z>=b)){$('hoverInfo').textContent='Outside world border';return}const res=levels.filter(v=>v<=scale&&(+$('dim').value===0||v<=64)).pop()||1;let biome='Loading biome…';for(const [k,t] of cache){const [i,a,tx,tz,sw,sh]=k.split(':').map(Number);if(i!==id||a!==res)continue;const xx=Math.floor(x/a)-tx,zz=Math.floor(z/a)-tz;if(xx>=0&&xx<sw&&zz>=0&&zz<sh&&t.biomes){const n=t.biomes[zz*sw+xx];biome=(biomeNames[n]||'Biome '+n)+(t.heights?' · Estimated Y: '+Math.round(t.heights[zz*sw+xx]):'');break}}const p=points.find(([t,a,b])=>selected.has(t)&&Math.hypot(a-x,b-z)<10*scale);$('hoverInfo').textContent='X: '+x+'  ·  Z: '+z+'  ·  '+biome+(p?'  ·  '+names[p[0]]:'')});c.addEventListener('pointerleave',()=>{$('hoverInfo').textContent='Hover over the map'});
 
 ;(()=>{
-const KEY='jmc-season7-search-v1', labels=['Mushroom Fields at origin','Warm Ocean coastline','Dappled Forest ≥ 1%','Two additional islands','Five Witch Huts','All Overworld biomes'];
-const fresh=()=>({checked:0,counts:[0,0,0,0,0,0],perfect:0,elapsed:0,best:[]});
-function restore(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.counts)&&s.counts.length===6&&Array.isArray(s.best))return {...fresh(),...s,best:s.best.slice(0,10)};}catch{}return fresh();}
-let data=restore(),workers=[],mode='idle',since=0,runChecked=0,tick=0,storageTimer=0;
+const KEY='jmc-season7-search-v2', labels=['Mushroom Fields at origin','Warm Ocean coastline','Dappled Forest ≥ 0.9%','Two additional islands','Four Witch Huts','All Overworld biomes'];
+const fresh=()=>({checked:0,counts:[0,0,0,0,0,0],perfect:0,elapsed:0,best:[],recheck:[]});
+function restore(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.counts)&&s.counts.length===6&&Array.isArray(s.best))return {...fresh(),...s,best:s.best.slice(0,10)};const old=JSON.parse(localStorage.getItem('jmc-season7-search-v1'));if(Array.isArray(old?.best))return {...fresh(),recheck:[...new Set(old.best.map(r=>r.seed).filter(s=>typeof s==='string'&&/^-?\d+$/.test(s)))].slice(0,10)};}catch{}return fresh();}
+let data=restore(),workers=[],mode='idle',since=0,runChecked=0,tick=0,storageTimer=0,recheckWorker=null;
 const pending=new Set(),fmt=n=>Number(n||0).toLocaleString();
 function elapsed(){return data.elapsed+(mode==='running'?performance.now()-since:0);}
 function formatTime(ms){const sec=Math.floor(ms/1000),h=Math.floor(sec/3600),m=Math.floor(sec/60)%60;return (h?h+'h ':'')+(m?m+'m ':'')+sec%60+'s';}
@@ -108,7 +108,7 @@ function ui(refresh=false){
   $('seasonCounts').replaceChildren();
   labels.forEach((label,i)=>{const row=document.createElement('div');row.className='seasonCount';const left=document.createElement('span'),right=document.createElement('b');left.textContent=label;right.textContent=fmt(data.counts[i]);row.append(left,right);$('seasonCounts').append(row)});
   const box=$('seasonCandidates');box.replaceChildren();$('seasonBestCount').textContent=data.best.length?'('+data.best.length+'/10)':'';
-  if(!data.best.length){const p=document.createElement('p');p.className='seasonNote';p.textContent='No candidates yet. Only seeds with Mushroom Fields at origin are retained.';box.append(p)}
+  if(!data.best.length){const p=document.createElement('p');p.className='seasonNote';p.textContent=data.recheck.length?'Start the search to recheck '+data.recheck.length+' previous candidates under the updated criteria.':'No candidates yet. Only seeds with Mushroom Fields at origin are retained.';box.append(p)}
   for(const r of data.best){
     const button=document.createElement('button');button.className='seasonCandidate';button.type='button';
     const rank=document.createElement('strong'),seedLabel=document.createElement('b'),info=document.createElement('span'),missing=document.createElement('span');
@@ -125,10 +125,10 @@ function stash(r){
 }
 function settleClock(){if(mode==='running')data.elapsed+=performance.now()-since;}
 function stop(message){
-  settleClock();mode='idle';workers.forEach(w=>w.terminate());workers=[];pending.clear();clearInterval(tick);tick=0;
+  settleClock();mode='idle';workers.forEach(w=>w.terminate());workers=[];pending.clear();recheckWorker=null;clearInterval(tick);tick=0;
   $('seasonStatus').textContent=message;persist();ui(true);
 }
-function queue(w){if(mode==='running'&&!pending.has(w)){pending.add(w);w.postMessage({season7:true,seeds:Array.from({length:24},()=>randomSeed())});}}
+function queue(w){if(mode==='running'&&!pending.has(w)){pending.add(w);let seeds;if(data.recheck.length&&!recheckWorker){recheckWorker=w;seeds=data.recheck.slice();}else seeds=Array.from({length:24},()=>randomSeed());w.postMessage({season7:true,seeds});}}
 $('seasonStart').onclick=()=>{
   if(mode!=='idle')return;
   if(searchWorker){$('seasonStatus').textContent='Stop the custom search before starting Season 7.';return;}
@@ -136,11 +136,12 @@ $('seasonStart').onclick=()=>{
   mode='running';since=performance.now();runChecked=0;$('seasonStatus').textContent='Searching random seeds using '+count+' worker'+(count===1?'':'s')+'… Keep this tab open.';
   try{
     for(let i=0;i<count;i++){
-      const w=new Worker('worker.js?v=season7-1');workers.push(w);
+      const w=new Worker('worker.js?v=season7-2');workers.push(w);
       w.onerror=e=>{if(mode!=='idle')stop('Search stopped: '+(e.message||'worker failed to load'));};
       w.onmessage=({data:msg})=>{
         if(!workers.includes(w))return;
         pending.delete(w);if(msg.error){stop('Search stopped: '+msg.error);return;}
+        if(w===recheckWorker){data.recheck.splice(0,msg.checked);recheckWorker=null;}
         data.checked+=msg.checked;runChecked+=msg.checked;
         let match=null;
         for(const r of msg.results){
@@ -163,7 +164,8 @@ $('seasonPause').onclick=()=>{
 $('seasonStop').onclick=()=>stop('Stopped. Best candidates saved; click Find to continue.');
 $('seasonReset').onclick=async()=>{if(mode!=='idle')return;if(!await confirmJmc('Clear Season 7 Search History?','This removes the search counts and the ten saved candidates in this browser. Saved Worlds are not affected.','Clear History'))return;if(mode!=='idle')return;data=fresh();persist();$('seasonStatus').textContent='Ready to search';ui(true);};
 addEventListener('pagehide',persist);
-if(data.checked)$('seasonStatus').textContent='Previous progress restored. Click Find to continue searching.';
+if(data.recheck.length)$('seasonStatus').textContent='Criteria updated. Counts reset; previous best candidates will be rechecked when you start.';
+else if(data.checked)$('seasonStatus').textContent='Previous progress restored. Click Find to continue searching.';
 ui(true);
 })();
 </script></html>
